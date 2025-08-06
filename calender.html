@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="utf-8">
+  <title>تقویم جلالی پاپ‌آپ</title>
+  <style>
+    body { background: #fcfcfc; }
+    #popupCalendarMask {
+      display: none; position: fixed; left: 0; top: 0; right:0; bottom:0;
+      background:rgba(0,0,0,0.09); z-index: 1200;
+    }
+    #popupCalendar {
+      display: none; position: absolute;
+      box-shadow: 0 3px 20px #e5e5ef; min-width: 305px; background: #fff;
+      padding: 16px 8px 10px 8px; border-radius: 9px; z-index: 1700;
+      top: 65px; left: 50%; transform: translateX(-50%);
+    }
+    .calendar td { transition: background .2s, border .2s; }
+    .calendar td.selected {
+      background: #8ecfff !important; border: 2px solid #2f80ed !important; color: #222 !important;
+    }
+    input.myDateInput {
+      width: 210px; font-size: 18px;
+      text-align: center; padding: 7px 3px;
+      border: 1.5px solid #aaa; border-radius: 6px;
+      cursor: pointer;
+      background: #f2f6fc;
+      outline: none;
+    }
+    input.myDateInput:focus { border-color: #2499e5; background: #e6f2ff; }
+  </style>
+</head>
+<body>
+<div style="display: flex; justify-content: center; margin-top: 40px;">
+  <input id="dateInput"
+         class="myDateInput"
+         placeholder="تاریخ را انتخاب کنید"
+         autocomplete="off"
+         onfocus="this.select()" />
+</div>
+<div id="popupCalendarMask" onclick="hideCalendar()"></div>
+<div id="popupCalendar"></div>
+
+<script>
+const daysInMonth1404 = [31,31,31,31,31,31,30,30,30,30,30,29];
+const monthNames = ["فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند"];
+const weekDays = ["ش","ی","د","س","چ","پ","ج"];
+let currentYear = 1404;
+let currentMonth = 4;
+let selectedDay = null;
+
+// فقط برای 1404 جواب می‌دهد:
+function dayOfWeek1404(year, month, day) {
+  const startWeekDayOfYear = 6; // شنبه
+  let daysCount = 0;
+  for(let m=1;m<month;m++) daysCount+=daysInMonth1404[m-1];
+  daysCount += (day-1);
+  return (startWeekDayOfYear + daysCount) % 7;
+}
+
+function renderPopupCalendar(year, month) {
+  const cDiv = document.getElementById('popupCalendar');
+  cDiv.innerHTML = "";
+  const header = document.createElement('div');
+  header.style.textAlign='center';
+  header.style.marginBottom='9px';
+  const prevBtn = document.createElement('button');
+  prevBtn.textContent='◀';
+  prevBtn.onclick=()=>changeMonthPopup(-1); prevBtn.style.marginRight='14px';
+  prevBtn.style.fontSize='18px'; prevBtn.style.cursor='pointer';
+  const nextBtn=document.createElement('button');
+  nextBtn.textContent='▶';
+  nextBtn.onclick=()=>changeMonthPopup(1); nextBtn.style.marginLeft='14px';
+  nextBtn.style.fontSize='18px'; nextBtn.style.cursor='pointer';
+
+  const title=document.createElement('span');
+  title.style.fontWeight='bold'; title.style.fontSize='17px';
+  title.style.margin='0 15px';
+  title.textContent=`${monthNames[month-1]}  ${year}`;
+  header.appendChild(prevBtn); header.appendChild(title); header.appendChild(nextBtn);
+  cDiv.appendChild(header);
+
+  // جدول را با خانه خالی قبل از شروع ماه و بدون نمایش عدد بیشتر از آخرین روز ماه ایجاد کن
+  const table=document.createElement('table');
+  table.className='calendar'; table.style.width='100%';
+  table.style.borderCollapse='collapse'; table.style.background='#fff';
+
+  const trHead=document.createElement('tr');
+  for (let i=0;i<7;i++) {
+    const th=document.createElement('th');
+    th.textContent=weekDays[i];
+    th.style.border='1px solid #d6dae9'; th.style.padding='5px';
+    th.style.backgroundColor=(i===6)?'#ffcccc':'#f4f7fc';
+    th.style.color="#346"; th.style.fontSize="14px"; th.style.fontWeight="normal";
+    trHead.appendChild(th);
+  }
+  table.appendChild(trHead);
+
+  const startDay=dayOfWeek1404(year,month,1);
+  const daysInMonth = daysInMonth1404[month-1];
+  
+  let cellCount = 0;
+  let tr = document.createElement('tr');
+
+  // پر کردن خونه‌های خالی تا روز اول ماه
+  for(let i=0; i<startDay; i++, cellCount++) {
+    const td=document.createElement('td');
+    td.innerHTML=" ";
+    td.style.backgroundColor='#fafbfc';
+    td.style.border='1px solid #e4e4f2';
+    tr.appendChild(td);
+  }
+
+  // پر کردن روزهای ماه
+  for(let day=1; day<=daysInMonth; day++, cellCount++) {
+    if(cellCount > 0 && cellCount % 7 === 0) {
+      table.appendChild(tr);
+      tr = document.createElement('tr');
+    }
+    const td = document.createElement('td');
+    td.textContent = day;
+    td.setAttribute("data-day", day);
+    td.style.border='1px solid #e4e4f2'; td.style.padding='10px 0';
+    td.style.textAlign='center'; td.style.cursor='pointer'; td.style.fontSize='16px';
+    if ((cellCount % 7) === 6) td.style.color='red';
+    if (selectedDay &&
+        selectedDay.year===year &&
+        selectedDay.month===month &&
+        selectedDay.day===day) td.className="selected";
+    td.onclick = function() {
+      selectedDay={year,month,day};
+      setDateInputBySelected();
+      hideCalendar();
+    };
+    tr.appendChild(td);
+  }
+  // پر کردن خونه‌های خالی پایانی اگر ردیف آخر کامل نشد
+  while (cellCount % 7 !== 0) {
+    const td=document.createElement('td');
+    td.innerHTML=" ";
+    td.style.backgroundColor='#fafbfc';
+    td.style.border='1px solid #e4e4f2';
+    tr.appendChild(td);
+    cellCount++;
+  }
+  table.appendChild(tr);
+  cDiv.appendChild(table);
+}
+
+function changeMonthPopup(offset){
+  currentMonth+=offset;
+  if(currentMonth>12){currentMonth=1;currentYear++;}
+  else if(currentMonth<1){currentMonth=12;currentYear--;}
+  renderPopupCalendar(currentYear,currentMonth);
+}
+function showCalendar(){
+  document.getElementById('popupCalendarMask').style.display='block';
+  const calendarEl=document.getElementById('popupCalendar');
+  calendarEl.style.display='block';
+  renderPopupCalendar(currentYear,currentMonth);
+}
+function hideCalendar(){
+  document.getElementById('popupCalendarMask').style.display='none';
+  document.getElementById('popupCalendar').style.display='none';
+}
+function setDateInputBySelected(){
+  if (!selectedDay) return;
+  const val = `${selectedDay.year}-${String(selectedDay.month).padStart(2,'0')}-${String(selectedDay.day).padStart(2,'0')}`;
+  document.getElementById('dateInput').value = val;
+}
+window.onclick=function(event){
+  const cal = document.getElementById('popupCalendar');
+  const mask = document.getElementById('popupCalendarMask');
+  const input = document.getElementById('dateInput');
+  if(
+    cal.style.display==='block'
+    && !(cal.contains(event.target)
+      || input.contains(event.target)
+      || event.target===input
+      || event.target===mask)
+  ) {
+    hideCalendar();
+  }
+}
+// ورودی قابل ویرایش؛ با تغییر مقدار هندل شود
+document.getElementById('dateInput').addEventListener('change', function(){
+  const val = this.value.trim();
+  const match = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) {
+    this.style.background="#ffd6d6"; selectedDay=null; return;
+  }
+  const y = parseInt(match[1],10);
+  const m = parseInt(match[2],10);
+  const d = parseInt(match[3],10);
+  if(y!==1404||m<1||m>12||d<1||d>daysInMonth1404[m-1]){
+    this.style.background="#ffd6d6"; selectedDay=null; return;
+  }
+  this.style.background="";
+  currentYear=y; currentMonth=m;
+  selectedDay={year:y,month:m,day:d};
+  renderPopupCalendar(currentYear,currentMonth);
+});
+// هر بار فوکوس هم تقویم رو بیاره بالا
+document.getElementById('dateInput').addEventListener('focus', showCalendar);
+</script>
+</body>
+</html>
